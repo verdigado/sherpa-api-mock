@@ -12,9 +12,10 @@ docker run -d -p 5000:5000 -v ./sherpa-data:/app/data ghcr.io/verdigado/sherpa-a
 
 The API lives under `/sherpa/ws/m2m`, like Sherpa's. Mount `/app/data` to keep the data across container restarts.
 
-| Variable        | Default          | Purpose                     |
-| --------------- | ---------------- | --------------------------- |
-| `APP_PORT`      | `5000`           | Port to listen on           |
+| Variable        | Default          | Purpose                      |
+| --------------- | ---------------- | ---------------------------- |
+| `APP_HOST`      | all interfaces   | Address to listen on         |
+| `APP_PORT`      | `5000`           | Port to listen on            |
 | `DATABASE_PATH` | `data/sherpa.db` | Where the database is stored |
 
 ## Data
