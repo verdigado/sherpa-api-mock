@@ -61,14 +61,15 @@ describe('guest accounts', () => {
     })
 
     it.each([
-      ['a member', 'john.doe@example.com'],
-      ['the holder of an access role', 'luz.may@example.com'],
-      ['an active guest', 'gabi.bauer@example.com'],
-    ])('rejects %s', async (_, email) => {
+      ['a member', 'john.doe@example.com', '120'],
+      ['the holder of an access role', 'luz.may@example.com', '126'],
+      ['an active guest', 'gabi.bauer@example.com', '127'],
+    ])('rejects %s', async (_, email, code) => {
       const api = setup()
       const res = await api.post(COLLECTION, invitation(email))
       expectMatchesSpec('post', COLLECTION, res)
       expect(res.status).toBe(409)
+      expect(res.body.code).toBe(code)
     })
 
     it('returns the account of a repeated invitation id unchanged', async () => {
@@ -76,6 +77,18 @@ describe('guest accounts', () => {
       const body = invitation('jane.doe@example.com')
       const first = await api.post(COLLECTION, body)
       const res = await api.post(COLLECTION, { ...body, name1: 'Janet' })
+      expectMatchesSpec('post', COLLECTION, res)
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual(first.body)
+    })
+
+    it('recognizes a repeated invitation id before checking the body', async () => {
+      const api = setup()
+      const body = invitation('jane.doe@example.com')
+      const first = await api.post(COLLECTION, body)
+      const res = await api.post(COLLECTION, {
+        invitationId: body.invitationId,
+      })
       expectMatchesSpec('post', COLLECTION, res)
       expect(res.status).toBe(200)
       expect(res.body).toEqual(first.body)
@@ -100,23 +113,24 @@ describe('guest accounts', () => {
       const res = await api.post(COLLECTION, invitation('kim.wolf@example.com'))
       expectMatchesSpec('post', COLLECTION, res)
       expect(res.status).toBe(422)
+      expect(res.body.code).toBe('110')
     })
 
-    it('rejects an invalid body', async () => {
-      const api = setup()
-      const res = await api.post(COLLECTION, { name1: 'Jane', name2: 'Doe' })
-      expectMatchesSpec('post', COLLECTION, res)
-      expect(res.status).toBe(400)
-    })
-
-    it('rejects an unknown division', async () => {
+    it.each([
+      ['an invalid email', { email: 'jane.doe' }, '101'],
+      ['a birth date not after 1900-01-01', { birthDate: '1900-01-01' }, '101'],
+      ['a birth date in the future', { birthDate: '2999-01-01' }, '101'],
+      ['an unknown division', { ownerIdentifier: '99999999' }, '102'],
+      ['a division outside GR', { ownerIdentifier: '20904800' }, '104'],
+    ])('rejects %s', async (_, change, code) => {
       const api = setup()
       const res = await api.post(COLLECTION, {
         ...invitation('jane.doe@example.com'),
-        ownerIdentifier: '99999999',
+        ...change,
       })
       expectMatchesSpec('post', COLLECTION, res)
       expect(res.status).toBe(400)
+      expect(res.body.code).toBe(code)
     })
   })
 
@@ -129,11 +143,17 @@ describe('guest accounts', () => {
       expectExpiryIn90Days(guestMarker(res.body))
     })
 
-    it('answers 404 for a record without a guest marker', async () => {
+    it.each([
+      ['a record without a guest marker', '100001', '131'],
+      ['a record with an expired guest marker', '100029', '131'],
+      ['an unknown id', '999999', '130'],
+      ['an id that is not a number', 'abc', '130'],
+    ])('answers 404 for %s', async (_, id, code) => {
       const api = setup()
-      const res = await api.patch(`${COLLECTION}/100001`)
+      const res = await api.patch(`${COLLECTION}/${id}`)
       expectMatchesSpec('patch', ITEM, res)
       expect(res.status).toBe(404)
+      expect(res.body.code).toBe(code)
     })
   })
 
@@ -148,11 +168,26 @@ describe('guest accounts', () => {
       expect(guestMarker(read.body.data[0])).toBeUndefined()
     })
 
-    it('answers 404 for a record without a guest marker', async () => {
+    it('answers 404 to a repeated revocation', async () => {
       const api = setup()
-      const res = await api.delete(`${COLLECTION}/100001`)
+      await api.delete(`${COLLECTION}/100025`)
+      const res = await api.delete(`${COLLECTION}/100025`)
       expectMatchesSpec('delete', ITEM, res)
       expect(res.status).toBe(404)
+      expect(res.body.code).toBe('131')
+    })
+
+    it.each([
+      ['a record without a guest marker', '100001', '131'],
+      ['a record with an expired guest marker', '100029', '131'],
+      ['an unknown id', '999999', '130'],
+      ['an id that is not a number', 'abc', '130'],
+    ])('answers 404 for %s', async (_, id, code) => {
+      const api = setup()
+      const res = await api.delete(`${COLLECTION}/${id}`)
+      expectMatchesSpec('delete', ITEM, res)
+      expect(res.status).toBe(404)
+      expect(res.body.code).toBe(code)
     })
   })
 })

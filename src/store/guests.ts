@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { nextId, placeholders, transaction } from './db.ts'
 import { roles } from './fixtures.ts'
-import { getUser, type UserRow } from './users.ts'
+import { getUser, type RoleAssignmentRow, type UserRow } from './users.ts'
 import type { Schemas } from '../types.ts'
 
 /** The tag of roles that grant access without a membership. */
@@ -47,19 +47,23 @@ export type NewGuestAccount = {
 
 export type CreateGuestResult =
   | { outcome: 'created' | 'reused'; user: UserRow }
-  | { outcome: 'has-access' | 'ambiguous' }
+  | { outcome: 'has-access'; code: '120' | '126' | '127' }
+  | { outcome: 'ambiguous' }
+
+export type GuestNotFound = { outcome: 'not-found'; code: '130' | '131' }
+
+export function findInvitedUser(db: DatabaseSync, invitationId: string) {
+  const invitation = db
+    .prepare('SELECT user_id FROM guest_invitations WHERE invitation_id = ?')
+    .get(invitationId) as { user_id: string } | undefined
+  return invitation && getUser(db, invitation.user_id)
+}
 
 export function createGuestAccount(
   db: DatabaseSync,
   guest: NewGuestAccount
 ): CreateGuestResult {
   return transaction(db, () => {
-    const repeated = db
-      .prepare('SELECT user_id FROM guest_invitations WHERE invitation_id = ?')
-      .get(guest.invitationId) as { user_id: string } | undefined
-    if (repeated)
-      return { outcome: 'reused', user: getUser(db, repeated.user_id)! }
-
     const matches = db
       .prepare('SELECT * FROM users WHERE lower(email) = lower(?)')
       .all(guest.email) as UserRow[]
@@ -72,9 +76,8 @@ export function createGuestAccount(
       outcome = 'created'
       userId = insertUser(db, guest, now)
     } else {
-      if (hasAccess(db, userId, now) || hasActiveGuestMarker(db, userId, now)) {
-        return { outcome: 'has-access' }
-      }
+      const code = accessCode(db, userId, now)
+      if (code) return { outcome: 'has-access', code }
       db.prepare(
         'DELETE FROM role_assignments WHERE user_id = ? AND role_id = ?'
       ).run(userId, guestRole.id)
@@ -100,54 +103,70 @@ export function createGuestAccount(
   })
 }
 
-/** Returns the updated user, or undefined if it holds no guest marker. */
-export function renewGuestAccount(db: DatabaseSync, userId: string) {
+export function renewGuestAccount(
+  db: DatabaseSync,
+  userId: string
+): { outcome: 'renewed'; user: UserRow } | GuestNotFound {
   return transaction(db, () => {
     const now = new Date()
-    const { changes } = db
-      .prepare(
-        'UPDATE role_assignments SET expires_on = ? WHERE user_id = ? AND role_id = ?'
-      )
-      .run(expiryFrom(now), userId, guestRole.id)
-    if (!changes) return undefined
+    const marker = findActiveGuestMarker(db, userId, now)
+    if (!marker) return notFound(db, userId)
+    db.prepare('UPDATE role_assignments SET expires_on = ? WHERE id = ?').run(
+      expiryFrom(now),
+      marker.id
+    )
     touch(db, userId, now)
-    return getUser(db, userId)
+    return { outcome: 'renewed', user: getUser(db, userId)! }
   })
 }
 
-/** Returns false if the user holds no guest marker. */
-export function revokeGuestAccount(db: DatabaseSync, userId: string) {
+export function revokeGuestAccount(
+  db: DatabaseSync,
+  userId: string
+): { outcome: 'revoked' } | GuestNotFound {
   return transaction(db, () => {
-    const { changes } = db
-      .prepare('DELETE FROM role_assignments WHERE user_id = ? AND role_id = ?')
-      .run(userId, guestRole.id)
-    if (changes) touch(db, userId, new Date())
-    return changes > 0
+    const now = new Date()
+    const marker = findActiveGuestMarker(db, userId, now)
+    if (!marker) return notFound(db, userId)
+    db.prepare('DELETE FROM role_assignments WHERE id = ?').run(marker.id)
+    touch(db, userId, now)
+    return { outcome: 'revoked' }
   })
 }
 
-/** Membership or access role; the guest marker is checked separately. */
-function hasAccess(db: DatabaseSync, userId: string, now: Date) {
+function notFound(db: DatabaseSync, userId: string): GuestNotFound {
+  return { outcome: 'not-found', code: getUser(db, userId) ? '131' : '130' }
+}
+
+/** Why the person already has access, as Sherpa's 409 code, if they do. */
+function accessCode(db: DatabaseSync, userId: string, now: Date) {
+  const today = now.toISOString()
   const membership = db
     .prepare(
-      'SELECT 1 FROM memberships WHERE user_id = ? AND (exited_at IS NULL OR exited_at > ?)'
+      `SELECT 1 FROM memberships
+      WHERE user_id = ? AND joined_at <= ? AND (exited_at IS NULL OR exited_at > ?)`
     )
-    .get(userId, now.toISOString())
+    .get(userId, today, today)
+  if (membership) return '120'
   const role = db
     .prepare(
-      `SELECT 1 FROM role_assignments WHERE user_id = ? AND role_id IN (${placeholders(accessRoleIds)})`
+      `SELECT 1 FROM role_assignments
+      WHERE user_id = ? AND role_id IN (${placeholders(accessRoleIds)})
+        AND (expires_on IS NULL OR expires_on > ?)`
     )
-    .get(userId, ...accessRoleIds)
-  return Boolean(membership || role)
+    .get(userId, ...accessRoleIds, today)
+  if (role) return '126'
+  if (findActiveGuestMarker(db, userId, now)) return '127'
+  return undefined
 }
 
-function hasActiveGuestMarker(db: DatabaseSync, userId: string, now: Date) {
-  const markers = db
+function findActiveGuestMarker(db: DatabaseSync, userId: string, now: Date) {
+  return db
     .prepare(
-      'SELECT expires_on FROM role_assignments WHERE user_id = ? AND role_id = ?'
+      'SELECT * FROM role_assignments WHERE user_id = ? AND role_id = ? AND expires_on > ?'
     )
-    .all(userId, guestRole.id) as { expires_on: string }[]
-  return markers.some((marker) => Date.parse(marker.expires_on) > now.getTime())
+    .get(userId, guestRole.id, now.toISOString()) as
+    RoleAssignmentRow | undefined
 }
 
 function insertUser(db: DatabaseSync, guest: NewGuestAccount, now: Date) {
