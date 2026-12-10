@@ -1,13 +1,17 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { nextId, placeholders, transaction } from './db.ts'
+import { roles } from './fixtures.ts'
 import { getUser, type UserRow } from './users.ts'
 import type { Schemas } from '../types.ts'
 
-/** Sherpa has no guest role yet, so the mock makes one up. */
+/** The tag of roles that grant access without a membership. */
+export const ACCESS_TAG_ID = '8957541'
+
+/** The roles fixture predates Sherpa's guest role, so the mock adds it. */
 export const guestRole: Schemas['AnyRole'] = {
-  id: '90000001',
+  id: '47465079',
   type: 'R',
-  label: 'Grünes Netz - Gastzugang',
+  label: 'Gastzugang Grünes Netz',
   hierarchy: 'gr',
   level: 'bv',
   maxAge: 99,
@@ -16,20 +20,19 @@ export const guestRole: Schemas['AnyRole'] = {
     { id: '290', label: 'Grünes Netz - Technische Rollen', aliases: [] },
   ],
   aliases: [],
-  tags: [],
+  tags: [
+    {
+      id: '47465080',
+      tagId: ACCESS_TAG_ID,
+      name: 'netz.gruene-Zugang o. Mitgliedschaft',
+    },
+  ],
 }
 
-/** Roles that give access without a membership. Keep in line with gruene-api's `employeeRoles`. */
-const accessRoleIds = [
-  // Grünes Netz - Zugang Mitarbeiterinnen o. Mitgliedschaft-LV
-  '9632985',
-  // Bundesverband GR - Sonstige Mitarbeiterin
-  '584653',
-  // Grünes Netz - Zugang Mitarbeiterinnen o. Mitgliedschaft-BV
-  '8903198',
-  // Grünes Netz - Zugang Mitarbeiterinnen o. Mitgliedschaft-GJ
-  '8983789',
-]
+/** Roles that grant access without a membership, apart from the guest role. */
+const accessRoleIds = roles
+  .filter((role) => role.tags?.some((tag) => tag.tagId === ACCESS_TAG_ID))
+  .map((role) => role.id)
 
 const GUEST_ACCOUNT_DAYS = 90
 
@@ -80,13 +83,14 @@ export function createGuestAccount(
     db.prepare(
       `INSERT INTO role_assignments (id, user_id, owner_identifier, role_id,
         delegated_by_organization_identifier, expires_on, tags)
-      VALUES (?, ?, ?, ?, NULL, ?, 'null')`
+      VALUES (?, ?, ?, ?, NULL, ?, ?)`
     ).run(
       nextId(db, 'role_assignment'),
       userId,
       guest.ownerIdentifier,
       guestRole.id,
-      expiryFrom(now)
+      expiryFrom(now),
+      JSON.stringify(guestRole.tags)
     )
     db.prepare(
       'INSERT INTO guest_invitations (invitation_id, user_id) VALUES (?, ?)'

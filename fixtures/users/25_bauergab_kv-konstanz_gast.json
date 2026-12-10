@@ -14,8 +14,14 @@
     {
       "id": "25",
       "ownerIdentifier": "10102100",
-      "tags": null,
-      "roleId": "90000001",
+      "tags": [
+        {
+          "id": "47465080",
+          "tagId": "8957541",
+          "name": "netz.gruene-Zugang o. Mitgliedschaft"
+        }
+      ],
+      "roleId": "47465079",
       "delegatedByOrganizationIdentifier": null,
       "expiresOn": "2099-12-31T23:59:59+0100"
     }
