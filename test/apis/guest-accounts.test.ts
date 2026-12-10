@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import { setup } from '../setup.ts'
 import { expectMatchesSpec } from '../spec.ts'
-import { guestRole } from '../../src/store/guests.ts'
+import { guestRole } from '../../src/store/fixtures.ts'
 
 const COLLECTION = '/saml/v1/guest-accounts'
 const ITEM = '/saml/v1/guest-accounts/{userId}'
@@ -243,6 +243,9 @@ describe('guest accounts', () => {
       expect(germanTime(storedGuestMarker(api.db, '100025')!.expires_on)).toBe(
         `${shift(germanToday(), { days: -1 })} 23:59:59`
       )
+
+      const read = await api.get('/saml/v1/users?include[]=100025')
+      expect(read.body.data).toEqual([])
     })
 
     it('removes a guest marker that started today', async () => {

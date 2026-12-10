@@ -106,6 +106,7 @@ export function samlRouter(db: DatabaseSync) {
       after: typeof after === 'string' ? after : undefined,
       modifiedAfter,
       modifiedBefore,
+      withAccess: true,
       limit: pageSize + 1,
     })
     const response: Schemas['SamlFindUsersResponse'] = {

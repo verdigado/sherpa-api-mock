@@ -1,7 +1,6 @@
 import { Router } from 'express'
 import { serverInfo } from '../server-info.ts'
 import { divisions, roles } from '../../store/fixtures.ts'
-import { guestRole } from '../../store/guests.ts'
 import type { Schemas } from '../../types.ts'
 
 export function anyRouter() {
@@ -12,7 +11,7 @@ export function anyRouter() {
   })
 
   router.get('/any/v1/roles', (_req, res) => {
-    res.json([...roles, guestRole])
+    res.json(roles)
   })
 
   router.get('/any/v1/alive', (_req, res) => {

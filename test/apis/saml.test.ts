@@ -47,6 +47,17 @@ describe('saml', () => {
       ])
     })
 
+    it('returns only the memberships and roles valid today', async () => {
+      const res = await api.post('/saml/party/list', {
+        partyIdList: ['100026', '100029'],
+      })
+      expectMatchesSpec('post', '/saml/party/list', res)
+      for (const user of res.body) {
+        expect(user.memberships).toEqual([])
+        expect(user.roles).toEqual([])
+      }
+    })
+
     it('answers malformed JSON in its error format', async () => {
       const res = await api
         .post('/saml/party/list')
@@ -73,7 +84,7 @@ describe('saml', () => {
       const last = first.body.data.at(-1).id
       const second = await api.get(`/saml/v1/users?limit=15&after=${last}`)
       expectMatchesSpec('get', '/saml/v1/users', second)
-      expect(second.body.data).toHaveLength(14)
+      expect(second.body.data).toHaveLength(10)
       expect(second.body.meta.hasNext).toBe(false)
     })
 
@@ -98,6 +109,17 @@ describe('saml', () => {
         '100002',
         '100003',
       ])
+    })
+
+    it('lists only persons with a membership or a role that grants access', async () => {
+      const res = await api.get('/saml/v1/users?limit=1000')
+      expectMatchesSpec('get', '/saml/v1/users', res)
+      const ids = res.body.data.map((u: { id: string }) => u.id)
+      expect(ids).toContain('100005')
+      expect(ids).toContain('100025')
+      for (const id of ['100026', '100027', '100028', '100029']) {
+        expect(ids).not.toContain(id)
+      }
     })
 
     it('rejects an after that is not a user id', async () => {

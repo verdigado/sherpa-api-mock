@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { setup } from '../setup.ts'
 import { expectMatchesSpec } from '../spec.ts'
-import { guestRole } from '../../src/store/guests.ts'
+import { guestRole } from '../../src/store/fixtures.ts'
 
 describe('any', () => {
   const api = setup()

@@ -1,38 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { nextId, placeholders, transaction } from './db.ts'
-import { roles } from './fixtures.ts'
+import { accessTaggedRoleIds, guestRole } from './fixtures.ts'
 import { getUser, type RoleAssignmentRow, type UserRow } from './users.ts'
 import type { Schemas } from '../types.ts'
 
-/** The tag of roles that grant access without a membership. */
-export const ACCESS_TAG_ID = '8957541'
-
-/** The roles fixture predates Sherpa's guest role, so the mock adds it. */
-export const guestRole: Schemas['AnyRole'] = {
-  id: '47465079',
-  type: 'R',
-  label: 'Gastzugang Grünes Netz',
-  hierarchy: 'gr',
-  level: 'bv',
-  maxAge: 99,
-  minAge: 0,
-  categories: [
-    { id: '290', label: 'Grünes Netz - Technische Rollen', aliases: [] },
-  ],
-  aliases: [],
-  tags: [
-    {
-      id: '47465080',
-      tagId: ACCESS_TAG_ID,
-      name: 'netz.gruene-Zugang o. Mitgliedschaft',
-    },
-  ],
-}
-
-/** Roles that grant access without a membership, apart from the guest role. */
-const accessRoleIds = roles
-  .filter((role) => role.tags?.some((tag) => tag.tagId === ACCESS_TAG_ID))
-  .map((role) => role.id)
+const accessRoleIds = accessTaggedRoleIds.filter((id) => id !== guestRole.id)
 
 const GUEST_MARKER_MONTHS = 12
 const GUEST_MARKER_MAX_MONTHS = 36
