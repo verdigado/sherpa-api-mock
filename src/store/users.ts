@@ -33,6 +33,7 @@ export type RoleAssignmentRow = {
   role_id: string
   delegated_by_organization_identifier: string | null
   expires_on: string | null
+  starts_on: string | null
   tags: string
 }
 

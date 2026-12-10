@@ -34,7 +34,8 @@ const accessRoleIds = roles
   .filter((role) => role.tags?.some((tag) => tag.tagId === ACCESS_TAG_ID))
   .map((role) => role.id)
 
-const GUEST_ACCOUNT_DAYS = 90
+const GUEST_MARKER_MONTHS = 12
+const GUEST_MARKER_MAX_MONTHS = 36
 
 export type NewGuestAccount = {
   name1: string
@@ -83,16 +84,18 @@ export function createGuestAccount(
       ).run(userId, guestRole.id)
     }
 
+    const today = germanDate(now)
     db.prepare(
       `INSERT INTO role_assignments (id, user_id, owner_identifier, role_id,
-        delegated_by_organization_identifier, expires_on, tags)
-      VALUES (?, ?, ?, ?, NULL, ?, ?)`
+        delegated_by_organization_identifier, expires_on, starts_on, tags)
+      VALUES (?, ?, ?, ?, NULL, ?, ?, ?)`
     ).run(
       nextId(db, 'role_assignment'),
       userId,
       guest.ownerIdentifier,
       guestRole.id,
-      expiryFrom(now),
+      endOfDay(addMonths(today, GUEST_MARKER_MONTHS)),
+      today,
       JSON.stringify(guestRole.tags)
     )
     db.prepare(
@@ -103,23 +106,42 @@ export function createGuestAccount(
   })
 }
 
+/**
+ * Moves the expiry to 12 months from today, but never past 36 months from the
+ * start of the marker and never back.
+ */
 export function renewGuestAccount(
   db: DatabaseSync,
   userId: string
-): { outcome: 'renewed'; user: UserRow } | GuestNotFound {
+):
+  | { outcome: 'renewed'; user: UserRow }
+  | { outcome: 'max-duration-reached' }
+  | GuestNotFound {
   return transaction(db, () => {
     const now = new Date()
     const marker = findActiveGuestMarker(db, userId, now)
     if (!marker) return notFound(db, userId)
-    db.prepare('UPDATE role_assignments SET expires_on = ? WHERE id = ?').run(
-      expiryFrom(now),
-      marker.id
-    )
-    touch(db, userId, now)
+
+    const regular = endOfDay(addMonths(germanDate(now), GUEST_MARKER_MONTHS))
+    const max = marker.starts_on
+      ? endOfDay(addMonths(marker.starts_on, GUEST_MARKER_MAX_MONTHS))
+      : regular
+    const capped = max < regular
+    const expiry = capped ? max : regular
+    if (expiry > marker.expires_on!) {
+      db.prepare('UPDATE role_assignments SET expires_on = ? WHERE id = ?').run(
+        expiry,
+        marker.id
+      )
+      touch(db, userId, now)
+    } else if (capped) {
+      return { outcome: 'max-duration-reached' }
+    }
     return { outcome: 'renewed', user: getUser(db, userId)! }
   })
 }
 
+/** Ends the marker with the previous day, or removes it if it started today. */
 export function revokeGuestAccount(
   db: DatabaseSync,
   userId: string
@@ -128,7 +150,15 @@ export function revokeGuestAccount(
     const now = new Date()
     const marker = findActiveGuestMarker(db, userId, now)
     if (!marker) return notFound(db, userId)
-    db.prepare('DELETE FROM role_assignments WHERE id = ?').run(marker.id)
+    const today = germanDate(now)
+    if (marker.starts_on === today) {
+      db.prepare('DELETE FROM role_assignments WHERE id = ?').run(marker.id)
+    } else {
+      db.prepare('UPDATE role_assignments SET expires_on = ? WHERE id = ?').run(
+        endOfDay(addDays(today, -1)),
+        marker.id
+      )
+    }
     touch(db, userId, now)
     return { outcome: 'revoked' }
   })
@@ -196,10 +226,38 @@ function insertUser(db: DatabaseSync, guest: NewGuestAccount, now: Date) {
   return id
 }
 
-function expiryFrom(now: Date) {
-  const expiry = new Date(now)
-  expiry.setUTCDate(expiry.getUTCDate() + GUEST_ACCOUNT_DAYS)
-  return expiry.toISOString()
+const germanDates = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Berlin',
+})
+const germanOffsets = new Intl.DateTimeFormat('en', {
+  timeZone: 'Europe/Berlin',
+  timeZoneName: 'longOffset',
+})
+
+/** The German calendar date of an instant, as YYYY-MM-DD. */
+function germanDate(instant: Date) {
+  return germanDates.format(instant)
+}
+
+function addMonths(date: string, months: number) {
+  const result = new Date(`${date}T12:00:00Z`)
+  result.setUTCMonth(result.getUTCMonth() + months)
+  return result.toISOString().slice(0, 10)
+}
+
+function addDays(date: string, days: number) {
+  const result = new Date(`${date}T12:00:00Z`)
+  result.setUTCDate(result.getUTCDate() + days)
+  return result.toISOString().slice(0, 10)
+}
+
+/** 23:59:59 German time on the given date, with that date's offset. */
+function endOfDay(date: string) {
+  const offset = germanOffsets
+    .formatToParts(new Date(`${date}T12:00:00Z`))
+    .find((part) => part.type === 'timeZoneName')!
+    .value.replace('GMT', '')
+  return new Date(`${date}T23:59:59${offset || 'Z'}`).toISOString()
 }
 
 function touch(db: DatabaseSync, userId: string, now: Date) {

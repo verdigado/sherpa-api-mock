@@ -67,4 +67,8 @@ export const MIGRATIONS = [
     user_id TEXT NOT NULL REFERENCES users ON DELETE CASCADE
   );
   `,
+  `
+  -- the German date a role assignment started, so far only set on guest markers
+  ALTER TABLE role_assignments ADD COLUMN starts_on TEXT;
+  `,
 ]

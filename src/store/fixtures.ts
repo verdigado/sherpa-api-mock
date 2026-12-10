@@ -20,6 +20,8 @@ export type UserFixture = Omit<
   })[]
   roles: (Omit<Schemas['SamlUserRole'], 'toType' | 'tags' | 'expiresOn'> & {
     expiresOn?: string | null
+    /** The German date the assignment started, for the guest marker's maximum duration. */
+    startsOn?: string
     tags: RoleTag[] | null
   })[]
   achievements: string[] | null

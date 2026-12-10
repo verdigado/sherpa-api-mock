@@ -183,6 +183,12 @@ export function samlRouter(db: DatabaseSync) {
       sendGuestNotFound(res, result)
       return
     }
+    if (result.outcome === 'max-duration-reached') {
+      res
+        .status(422)
+        .json(samlError(422, 'the maximum duration is reached', '128'))
+      return
+    }
     res.json(toSamlUser(db, result.user))
   })
 

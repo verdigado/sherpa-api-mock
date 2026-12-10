@@ -32,8 +32,8 @@ function seed(db: DatabaseSync) {
   `)
   const insertRoleAssignment = db.prepare(`
     INSERT INTO role_assignments (id, user_id, owner_identifier, role_id,
-      delegated_by_organization_identifier, expires_on, tags)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+      delegated_by_organization_identifier, expires_on, starts_on, tags)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `)
 
   for (const user of readUserFixtures()) {
@@ -69,6 +69,7 @@ function seed(db: DatabaseSync) {
         assignment.roleId,
         assignment.delegatedByOrganizationIdentifier,
         toIsoOrNull(assignment.expiresOn ?? null),
+        assignment.startsOn ?? null,
         json(assignment.tags)
       )
     }
