@@ -1,0 +1,65 @@
+{
+  "id": "100023",
+  "personalId": "123",
+  "name1": "Lena",
+  "name2": "Braun",
+  "email": "lena.braun@example.com",
+  "emailConfirmed": true,
+  "ownerId": "2828",
+  "ownerIdentifier": "10102100",
+  "createdOn": "2025-12-16T12:00:00+0100",
+  "lastModifiedOn": "2025-12-16T12:00:00+0100",
+  "memberships": [
+    {
+      "id": "23",
+      "ownerIdentifier": "10102100",
+      "memberOfStructureIdentifier": "10102100",
+      "joinedAt": "2025-12-16T12:00:00+0100",
+      "exitedAt": null
+    }
+  ],
+  "roles": [
+    {
+      "id": "103",
+      "ownerIdentifier": "10102100",
+      "tags": null,
+      "roleId": "33497305",
+      "delegatedByOrganizationIdentifier": null
+    },
+    {
+      "id": "104",
+      "ownerIdentifier": "10102100",
+      "tags": null,
+      "roleId": "7555238",
+      "delegatedByOrganizationIdentifier": null
+    }
+  ],
+  "achievements": [],
+  "formValues": {
+    "emails": [],
+    "phoneNumbers": [],
+    "messengers": [],
+    "socialMedia": []
+  },
+  "profile": {
+    "id": "8eefeb55-e362-4f07-a8b5-91e5ebd5dac9",
+    "username": "braunlen",
+    "email": "lena.braun@example.com",
+    "privacy": {
+      "chatbegruenung": "public",
+      "email": "public",
+      "overall": "public"
+    },
+    "image": {},
+    "phoneNumbers": [],
+    "messengers": [],
+    "socialMedia": [],
+    "tags": [
+      "88779",
+      "88771",
+      "88776",
+      "502",
+      "506"
+    ]
+  }
+}

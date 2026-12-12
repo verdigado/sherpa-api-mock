@@ -1,0 +1,58 @@
+{
+  "id": "100022",
+  "personalId": "122",
+  "name1": "Ben",
+  "name2": "Lange",
+  "email": "ben.lange@example.com",
+  "emailConfirmed": true,
+  "ownerId": "5919",
+  "ownerIdentifier": "10300100",
+  "createdOn": "2025-12-16T12:00:00+0100",
+  "lastModifiedOn": "2025-12-16T12:00:00+0100",
+  "memberships": [
+    {
+      "id": "22",
+      "ownerIdentifier": "10300100",
+      "memberOfStructureIdentifier": "10300100",
+      "joinedAt": "2025-12-16T12:00:00+0100",
+      "exitedAt": null
+    }
+  ],
+  "roles": [
+    {
+      "id": "102",
+      "ownerIdentifier": "10300000",
+      "tags": null,
+      "roleId": "33497296",
+      "delegatedByOrganizationIdentifier": null
+    }
+  ],
+  "achievements": [],
+  "formValues": {
+    "emails": [],
+    "phoneNumbers": [],
+    "messengers": [],
+    "socialMedia": []
+  },
+  "profile": {
+    "id": "2d8e1150-0621-46e0-9aeb-0e50ebddaf6a",
+    "username": "langeben",
+    "email": "ben.lange@example.com",
+    "privacy": {
+      "chatbegruenung": "public",
+      "email": "public",
+      "overall": "public"
+    },
+    "image": {},
+    "phoneNumbers": [],
+    "messengers": [],
+    "socialMedia": [],
+    "tags": [
+      "88779",
+      "88771",
+      "88776",
+      "502",
+      "506"
+    ]
+  }
+}
