@@ -1,0 +1,58 @@
+{
+  "id": "100021",
+  "personalId": "121",
+  "name1": "Katrin",
+  "name2": "Vogel",
+  "email": "katrin.vogel@example.com",
+  "emailConfirmed": true,
+  "ownerId": "5919",
+  "ownerIdentifier": "10300100",
+  "createdOn": "2025-12-16T12:00:00+0100",
+  "lastModifiedOn": "2025-12-16T12:00:00+0100",
+  "memberships": [
+    {
+      "id": "21",
+      "ownerIdentifier": "10300100",
+      "memberOfStructureIdentifier": "10300100",
+      "joinedAt": "2025-12-16T12:00:00+0100",
+      "exitedAt": null
+    }
+  ],
+  "roles": [
+    {
+      "id": "101",
+      "ownerIdentifier": "10000000",
+      "tags": null,
+      "roleId": "33497153",
+      "delegatedByOrganizationIdentifier": null
+    }
+  ],
+  "achievements": [],
+  "formValues": {
+    "emails": [],
+    "phoneNumbers": [],
+    "messengers": [],
+    "socialMedia": []
+  },
+  "profile": {
+    "id": "028777c5-01c5-432b-aa22-01e7b326cf25",
+    "username": "vogelkat",
+    "email": "katrin.vogel@example.com",
+    "privacy": {
+      "chatbegruenung": "public",
+      "email": "public",
+      "overall": "public"
+    },
+    "image": {},
+    "phoneNumbers": [],
+    "messengers": [],
+    "socialMedia": [],
+    "tags": [
+      "88779",
+      "88771",
+      "88776",
+      "502",
+      "506"
+    ]
+  }
+}

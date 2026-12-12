@@ -23,7 +23,7 @@ The API lives under `/sherpa/ws/m2m`, like Sherpa's. Mount `/app/data` to keep t
 On its first start, with an empty database, the mock seeds itself from the fixtures in the repo:
 
 - divisions, roles and gnetz tags: real Sherpa data with sensitive details replaced. These are read-only.
-- 20 example users with memberships, roles and gnetz profiles
+- 24 example users with memberships, roles and gnetz profiles
 
 To change the data, either edit the fixtures and reset, or change it through the API. A reset wipes the database and seeds it again:
 

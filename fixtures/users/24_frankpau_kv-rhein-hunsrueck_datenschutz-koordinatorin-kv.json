@@ -1,0 +1,58 @@
+{
+  "id": "100024",
+  "personalId": "124",
+  "name1": "Paul",
+  "name2": "Frank",
+  "email": "paul.frank@example.com",
+  "emailConfirmed": true,
+  "ownerId": "13081",
+  "ownerIdentifier": "11102700",
+  "createdOn": "2025-12-16T12:00:00+0100",
+  "lastModifiedOn": "2025-12-16T12:00:00+0100",
+  "memberships": [
+    {
+      "id": "24",
+      "ownerIdentifier": "11102700",
+      "memberOfStructureIdentifier": "11102700",
+      "joinedAt": "2025-12-16T12:00:00+0100",
+      "exitedAt": null
+    }
+  ],
+  "roles": [
+    {
+      "id": "105",
+      "ownerIdentifier": "11102700",
+      "tags": null,
+      "roleId": "33497305",
+      "delegatedByOrganizationIdentifier": null
+    }
+  ],
+  "achievements": [],
+  "formValues": {
+    "emails": [],
+    "phoneNumbers": [],
+    "messengers": [],
+    "socialMedia": []
+  },
+  "profile": {
+    "id": "6f6eafda-1123-4a54-8b5f-497b706bb1be",
+    "username": "frankpau",
+    "email": "paul.frank@example.com",
+    "privacy": {
+      "chatbegruenung": "public",
+      "email": "public",
+      "overall": "public"
+    },
+    "image": {},
+    "phoneNumbers": [],
+    "messengers": [],
+    "socialMedia": [],
+    "tags": [
+      "88779",
+      "88771",
+      "88776",
+      "502",
+      "506"
+    ]
+  }
+}
