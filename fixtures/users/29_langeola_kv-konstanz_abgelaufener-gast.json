@@ -1,0 +1,39 @@
+{
+  "id": "100029",
+  "personalId": "029",
+  "name1": "Olaf",
+  "name2": "Lange",
+  "email": "olaf.lange@example.com",
+  "emailConfirmed": true,
+  "ownerId": "2828",
+  "ownerIdentifier": "10102100",
+  "createdOn": "2025-06-01T12:00:00+0200",
+  "lastModifiedOn": "2025-06-01T12:00:00+0200",
+  "memberships": [],
+  "roles": [
+    {
+      "id": "29",
+      "ownerIdentifier": "10102100",
+      "tags": [
+        {
+          "id": "47465080",
+          "tagId": "8957541",
+          "name": "netz.gruene-Zugang o. Mitgliedschaft"
+        }
+      ],
+      "roleId": "47465079",
+      "delegatedByOrganizationIdentifier": null,
+      "expiresOn": "2026-03-31T23:59:59+0200",
+      "startsOn": "2025-03-31"
+    }
+  ],
+  "achievements": [],
+  "formValues": {
+    "emails": [
+      "olaf.lange@example.com"
+    ],
+    "phoneNumbers": [],
+    "messengers": [],
+    "socialMedia": []
+  }
+}

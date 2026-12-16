@@ -1,0 +1,39 @@
+{
+  "id": "100025",
+  "personalId": "025",
+  "name1": "Gabi",
+  "name2": "Bauer",
+  "email": "gabi.bauer@example.com",
+  "emailConfirmed": true,
+  "ownerId": "2828",
+  "ownerIdentifier": "10102100",
+  "createdOn": "2025-06-01T12:00:00+0200",
+  "lastModifiedOn": "2025-06-01T12:00:00+0200",
+  "memberships": [],
+  "roles": [
+    {
+      "id": "25",
+      "ownerIdentifier": "10102100",
+      "tags": [
+        {
+          "id": "47465080",
+          "tagId": "8957541",
+          "name": "netz.gruene-Zugang o. Mitgliedschaft"
+        }
+      ],
+      "roleId": "47465079",
+      "delegatedByOrganizationIdentifier": null,
+      "expiresOn": "2099-12-31T23:59:59+0100",
+      "startsOn": "2025-06-01"
+    }
+  ],
+  "achievements": [],
+  "formValues": {
+    "emails": [
+      "gabi.bauer@example.com"
+    ],
+    "phoneNumbers": [],
+    "messengers": [],
+    "socialMedia": []
+  }
+}

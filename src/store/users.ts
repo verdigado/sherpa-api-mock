@@ -1,5 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import { placeholders } from './db.ts'
+import { accessTaggedRoleIds, kpvDivisionKeys } from './fixtures.ts'
 import type { Schemas } from '../types.ts'
 
 export type UserRow = {
@@ -32,6 +33,8 @@ export type RoleAssignmentRow = {
   owner_identifier: string
   role_id: string
   delegated_by_organization_identifier: string | null
+  expires_on: string | null
+  starts_on: string | null
   tags: string
 }
 
@@ -44,6 +47,8 @@ export type UserFilter = {
   modifiedBefore?: string
   createdFrom?: string
   createdTo?: string
+  /** Only persons with a membership outside KPV or a role that grants access, as `saml/v1/users` lists them. */
+  withAccess?: boolean
   limit?: number
 }
 
@@ -73,6 +78,18 @@ export function findUsers(db: DatabaseSync, filter: UserFilter): UserRow[] {
   if (filter.createdTo) {
     where.push('created_on <= ?')
     params.push(filter.createdTo)
+  }
+  if (filter.withAccess) {
+    const now = new Date().toISOString()
+    where.push(`(
+      EXISTS (SELECT 1 FROM memberships
+        WHERE user_id = users.id AND joined_at <= ? AND (exited_at IS NULL OR exited_at > ?)
+          AND member_of_structure_identifier NOT IN (${placeholders(kpvDivisionKeys)}))
+      OR EXISTS (SELECT 1 FROM role_assignments
+        WHERE user_id = users.id AND role_id IN (${placeholders(accessTaggedRoleIds)})
+          AND (expires_on IS NULL OR expires_on > ?))
+    )`)
+    params.push(now, now, ...kpvDivisionKeys, ...accessTaggedRoleIds, now)
   }
   const sql = `
     SELECT * FROM users
@@ -104,10 +121,12 @@ export function getRoleAssignments(db: DatabaseSync, userId: string) {
     .all(userId) as RoleAssignmentRow[]
 }
 
+/** The user with the memberships and roles valid today. */
 export function toSamlUser(
   db: DatabaseSync,
   user: UserRow
 ): Schemas['SamlUser'] {
+  const now = new Date().toISOString()
   return {
     toType: 'SamlSynchronizationPartyTO',
     id: user.id,
@@ -119,21 +138,32 @@ export function toSamlUser(
     name2: user.name2,
     email: user.email,
     emailConfirmed: Boolean(user.email_confirmed),
-    roles: getRoleAssignments(db, user.id).map((assignment) => ({
-      toType: 'SamlSynchronizationRoleAssignmentTO',
-      id: assignment.id,
-      ownerIdentifier: assignment.owner_identifier,
-      roleId: assignment.role_id,
-      delegatedByOrganizationIdentifier:
-        assignment.delegated_by_organization_identifier,
-      tags: parseTags(assignment.tags),
-    })),
-    memberships: getMemberships(db, user.id).map((membership) => ({
-      toType: 'SamlSynchronizationMembershipTO',
-      id: membership.id,
-      ownerIdentifier: membership.owner_identifier,
-      memberOfStructureIdentifier: membership.member_of_structure_identifier,
-    })),
+    roles: getRoleAssignments(db, user.id)
+      .filter(
+        (assignment) => !assignment.expires_on || assignment.expires_on > now
+      )
+      .map((assignment) => ({
+        toType: 'SamlSynchronizationRoleAssignmentTO',
+        id: assignment.id,
+        ownerIdentifier: assignment.owner_identifier,
+        roleId: assignment.role_id,
+        delegatedByOrganizationIdentifier:
+          assignment.delegated_by_organization_identifier,
+        expiresOn: assignment.expires_on,
+        tags: parseTags(assignment.tags),
+      })),
+    memberships: getMemberships(db, user.id)
+      .filter(
+        (membership) =>
+          membership.joined_at <= now &&
+          (!membership.exited_at || membership.exited_at > now)
+      )
+      .map((membership) => ({
+        toType: 'SamlSynchronizationMembershipTO',
+        id: membership.id,
+        ownerIdentifier: membership.owner_identifier,
+        memberOfStructureIdentifier: membership.member_of_structure_identifier,
+      })),
   }
 }
 

@@ -4,7 +4,8 @@ import { serverInfo } from '../server-info.ts'
 
 export function samlError(
   status: number,
-  message: string
+  message: string,
+  code: string | null = null
 ): Schemas['SamlError'] {
   return {
     toType: 'ExceptionTO',
@@ -14,5 +15,6 @@ export function samlError(
     userMessage: message,
     serverInfo: serverInfo(),
     requestUuid: randomUUID(),
+    code,
   }
 }

@@ -314,7 +314,8 @@ export interface paths {
         put?: never;
         /**
          * Find new users by date
-         * @description Find created users by date. Response does not include memberships or roles.
+         * @description Find created users by date. Response does not include memberships or
+         *     roles. A guest marker does not make a party record show up here.
          */
         post: operations["SamlFindNewUsersByDate"];
         delete?: never;
@@ -352,7 +353,14 @@ export interface paths {
         };
         /**
          * Find users
-         * @description Find and filter users. Get detailed information about the user memberships and roles.
+         * @description Find and filter users. Get detailed information about the user
+         *     memberships and roles.
+         *
+         *     A person without a membership is listed only with a role that carries
+         *     the tag with `tagId` `8957541`, which grants access without a
+         *     membership. The guest marker carries it too. KPV-only members are not listed
+         *     without such a role either. Persons with a blocking notice are never
+         *     listed.
          */
         get: operations["SamlFindUsers"];
         put?: never;
@@ -361,6 +369,124 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/saml/v1/guest-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a guest account
+         * @description Creates a guest account for a person who has no access to the Grünes Netz
+         *     yet, in a single call: create the party record (or reuse the matching
+         *     existing one), check that the person qualifies, and set the guest marker.
+         *     The call is atomic: a rejection leaves nothing behind in Sherpa.
+         *
+         *     The guest marker is the role "Gastzugang Grünes Netz" with `roleId`
+         *     `47465079` on all Sherpa systems, owned by the inviting division.
+         *     Recognise a guest by this `roleId`. The marker also carries the tag
+         *     with `tagId` `8957541`, but so do the roles that grant access without a
+         *     membership.
+         *
+         *     The guest marker must carry an expiry from the start. There must be no
+         *     point in time at which a guest account exists without one. How long that
+         *     expiry runs is Sherpa's to decide, so the caller sends no duration and
+         *     reads the resulting date off the returned record. Currently it runs 12
+         *     months from today, and renewals end at most 36 months after the marker
+         *     started. Both durations are set in Sherpa's configuration of the role.
+         *
+         *     A matching existing record is looked for among all party records, by
+         *     email and name, otherwise by name and birth date. If it lacks the
+         *     invitation's email address, Sherpa adds it as a private address.
+         *
+         *     A person who already has access does not qualify and is rejected with
+         *     `409`. That covers members, holders of a role that grants access without
+         *     a membership, and active guests. An expired or revoked guest marker
+         *     counts as none, so the person is marked anew. A matching record that
+         *     needs manual clarification gets `422` instead, even if it has access,
+         *     so a member with a blocking notice gets `422`, not `409`.
+         *
+         *     Each call carries the id of the invitation it comes from. A repeated
+         *     call with an `invitationId` that already led to a guest account gets
+         *     `200` and that account. Sherpa recognises the repeat before checking
+         *     anything else in the body, apart from the format of the `invitationId`.
+         *     That makes the call safe to retry: if the response is lost after the
+         *     guest marker was set, the retry returns the account instead of a `409`,
+         *     and no second id is used.
+         *
+         *     The returned id comes from the same sequence as regular party records. It
+         *     becomes the `uidNumber` in LDAP and is the primary user id across the
+         *     Grünes Netz, so it has to be in the response body.
+         *
+         *     If a guest later becomes a member or gets a role that grants access
+         *     without a membership, Sherpa ends the guest marker itself, effective
+         *     the day before. No call is needed. Usually this happens right away, at
+         *     the latest in Sherpa's nightly run at 04:05. For a membership that
+         *     starts in the future, the marker ends the day before it starts.
+         */
+        post: operations["SamlCreateGuestAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/saml/v1/guest-accounts/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sherpa user id of the guest account */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a guest account
+         * @description Ends the guest marker of a party record with the previous day. Used to
+         *     end a guest's access before its expiry, e.g. on abuse. Memberships and
+         *     other roles stay untouched. An expired marker ends the access on its
+         *     own and needs no call. A retry after a lost response gets `404` with
+         *     code `131` if the first call went through.
+         *
+         *     Removing the account in LDAP alone is not enough: the marker would stay
+         *     in Sherpa and the next user sync would reactivate the guest.
+         */
+        delete: operations["SamlRevokeGuestAccount"];
+        options?: never;
+        head?: never;
+        /**
+         * Renew a guest account
+         * @description Sets the expiry of an existing guest marker anew and returns the updated
+         *     party record. Used while the account is still valid, e.g. for a guest
+         *     who keeps helping beyond the end of a campaign.
+         *
+         *     The new expiry counts from the day of the renewal, the same way it does
+         *     on creation. It is not added to the current expiry. A marker can be
+         *     renewed any number of times, but its expiry never moves past a maximum
+         *     duration counted from the start of the marker, and it is never
+         *     shortened. A renewal that leaves the expiry where it is, like a second
+         *     one on the same day, still gets `200`. Once the maximum duration
+         *     keeps the expiry from moving, the renewal is rejected with `422`. It
+         *     does not move past the day before a membership that starts in the
+         *     future either. The new expiry is read off the returned record.
+         *
+         *     Repeating the creating call is not a way to renew. While the marker
+         *     holds, the person has access and that call is rejected with `409`. A
+         *     repeated `invitationId` only returns the record unchanged. Revoking and
+         *     creating again is not one either: it drops the existing role assignment
+         *     along with its history and restarts the deadlines towards
+         *     anonymization.
+         */
+        patch: operations["SamlRenewGuestAccount"];
         trace?: never;
     };
     "/gnetz/v2/profiles/ids": {
@@ -1076,12 +1202,25 @@ export interface components {
             name2: string;
             /**
              * Format: email
+             * @description The address confirmed in an online membership application if there
+             *     is one, otherwise the most recent address. For a former member who
+             *     joined online, that is the old application address, even if a newer
+             *     one exists.
              * @example john.doe@example.com
              */
             email: string | null;
-            /** @description Whether the email address has been verified as belonging to the user. */
+            /**
+             * @description `true` if `email` is the address confirmed by double opt-in in an
+             *     online membership application, `false` if it is the most recent other
+             *     address of the record or there is none. Always `false` for a newly
+             *     created guest.
+             */
             emailConfirmed: boolean;
-            /** @description Sperrvermerk in sherpa. Flag to indicate that user should not receive any emails. */
+            /**
+             * @description Sperrvermerk in sherpa. Flag to indicate that user should not receive
+             *     any emails. Never sent by `saml/v1/users`, which doesn't list persons
+             *     with a blocking notice.
+             */
             blockingNotice?: boolean;
             roles: components["schemas"]["SamlUserRole"][];
             memberships: components["schemas"]["SamlUserMembership"][];
@@ -1099,6 +1238,21 @@ export interface components {
              * @example 512345
              */
             delegatedByOrganizationIdentifier: string | null;
+            /**
+             * Format: date-time
+             * @description When the assignment runs out, `null` if it does not expire. Required
+             *     for the guest marker: a consumer has to be able to tell how long a
+             *     guest account is still valid, both from the creating call and from
+             *     the user endpoints, to warn ahead of the expiry and to prompt for a
+             *     renewal.
+             *
+             *     Set on every role assignment, not only on the guest marker. It is the
+             *     end of the last valid day, 23:59:59 German time, with the offset of
+             *     that date, not of the day of the call: `2027-10-29T23:59:59+0200`,
+             *     `2027-11-01T23:59:59+0100`.
+             * @example 2026-12-31T23:59:59+0100
+             */
+            expiresOn: string | null;
             tags: components["schemas"]["SamlUserRoleTag"][] | null;
         };
         SamlUserRoleTag: {
@@ -1110,6 +1264,51 @@ export interface components {
             tagId: string;
             /** @example eShop Rolle */
             name: string;
+        };
+        /** @description Data collected from the invited person plus the inviting division */
+        SamlCreateGuestAccountDto: {
+            /**
+             * @description Firstname
+             * @example Jane
+             */
+            name1: string;
+            /**
+             * @description Lastname
+             * @example Doe
+             */
+            name2: string;
+            /**
+             * Format: email
+             * @example jane.doe@example.com
+             */
+            email: string;
+            /**
+             * Format: date
+             * @description Must lie after 1900-01-01, Sherpa's placeholder for an unknown birth
+             *     date, and not in the future. There is no minimum age.
+             * @example 1990-04-17
+             */
+            birthDate: string;
+            /**
+             * @description The division the guest was invited to work in. It is picked by the
+             *     inviting member and is not necessarily their own division. It must
+             *     belong to hierarchy GR and must not be dissolved.
+             */
+            ownerIdentifier: components["schemas"]["DivisionKey"];
+            /**
+             * @description Sherpa user id of the inviting member. Optional: the invitation is
+             *     persisted in the Grüne API anyway. Useful if Sherpa should be able to
+             *     tell whose invitation a guest account goes back to.
+             * @example 12345678
+             */
+            invitedByUserId?: string | null;
+            /**
+             * Format: uuid
+             * @description Id of the invitation in the Grüne API that the guest account is
+             *     created from.
+             * @example 3f2c9a6e-8b1d-4e57-a0c4-6d9e2b7f1a35
+             */
+            invitationId: string;
         };
         SamlUserMembership: {
             /** @example SamlSynchronizationMembershipTO */
@@ -1137,7 +1336,12 @@ export interface components {
             source?: string;
             /** @example INVALID_CREDENTIALS */
             type?: string;
-            code?: string;
+            /**
+             * @description The domain error code of the guest account endpoints, listed with
+             *     their responses. Otherwise usually `null`, always on `403`.
+             * @example 127
+             */
+            code?: string | null;
         };
         GnDivisionMembership: {
             divisionKey: components["schemas"]["DivisionKey"];
@@ -1410,6 +1614,52 @@ export interface components {
     responses: {
         /** @description Generic error response for authentication, validation and others */
         SamlServerError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["SamlError"];
+            };
+        };
+        /**
+         * @description The calling certificate is not permitted to use the guest account
+         *     endpoints, or the caller's IP address is not on the list stored for it.
+         *     The body carries `type` `INVALID_CREDENTIALS` and no `code`.
+         */
+        SamlGuestAccountForbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["SamlError"];
+            };
+        };
+        /**
+         * @description No party record with an active guest marker exists for the given id.
+         *     A second revocation therefore gets `404`, not `204`.
+         *
+         *     - `130`: no party record has this id, or the id is not a number.
+         *     - `131`: the party record has no active guest marker.
+         *
+         *     A `404` or `405` for a wrong path or method comes from the server in
+         *     front of Sherpa and has no `SamlError` body.
+         */
+        SamlGuestAccountNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["SamlError"];
+            };
+        };
+        /**
+         * @description The guest account endpoints are temporarily unavailable. Like after
+         *     any other `5xx`, the call may be retried.
+         *
+         *     - `140`: another guest account call is still being processed. Retry.
+         *     - `150`: guest accounts are not set up on this Sherpa server.
+         */
+        SamlGuestAccountUnavailable: {
             headers: {
                 [name: string]: unknown;
             };
@@ -2455,7 +2705,12 @@ export interface operations {
                 limit?: number;
                 /** @description Last user id, used for keyset pagination. */
                 after?: string;
-                /** @description ISO8601 compliant date. Only list users modified after given date. */
+                /**
+                 * @description ISO8601 compliant date. Only list users modified after given date.
+                 *     A person who drops out of the list because their guest marker expired
+                 *     or Sherpa ended it does not count as modified, so this filter doesn't
+                 *     report them.
+                 */
                 modified_after?: string;
                 /** @description ISO8601 compliant date. Only list users modified before given date. */
                 modified_before?: string;
@@ -2477,6 +2732,184 @@ export interface operations {
                     "application/json": components["schemas"]["SamlFindUsersResponse"];
                 };
             };
+        };
+    };
+    SamlCreateGuestAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamlCreateGuestAccountDto"];
+            };
+        };
+        responses: {
+            /**
+             * @description An existing party record was found and marked as a guest, or the
+             *     `invitationId` already led to a guest account, which is returned
+             *     unchanged. It keeps its id. The record includes all memberships and
+             *     roles valid today.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SamlUser"];
+                };
+            };
+            /** @description No party record existed. It was created and marked as a guest. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SamlUser"];
+                };
+            };
+            /**
+             * @description Invalid input.
+             *
+             *     - `101`: a required field is missing, or a value has the wrong
+             *       format, is too long or is an implausible birth date.
+             *     - `102`: the inviting division is unknown or dissolved.
+             *     - `104`: the inviting division does not belong to hierarchy GR.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SamlError"];
+                };
+            };
+            403: components["responses"]["SamlGuestAccountForbidden"];
+            /**
+             * @description The person already has access to the Grünes Netz and cannot become a
+             *     guest.
+             *
+             *     - `120`: a membership valid today, in any hierarchy (GR, GJ, KPV).
+             *     - `126`: a role valid today that grants access without a membership,
+             *       that is, one that carries the tag with `tagId` `8957541`.
+             *     - `127`: an active guest marker.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SamlError"];
+                };
+            };
+            /**
+             * @description The case needs manual clarification in Sherpa. No record is picked,
+             *     created or changed.
+             *
+             *     - `110`: the given data matches several party records, or
+             *       contradicts the one it matches.
+             *     - `121`: the matching record is marked as deceased.
+             *     - `122`: the matching record carries a blocking notice
+             *       (Sperrvermerk).
+             *     - `123`: the matching record is marked as a duplicate.
+             *     - `125`: a change request of a division is pending for the matching
+             *       record. Retry once it has been processed in Sherpa.
+             *     - `132`: the `invitationId` led to a party record that has since
+             *       been deleted in Sherpa.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SamlError"];
+                };
+            };
+            500: components["responses"]["SamlServerError"];
+            503: components["responses"]["SamlGuestAccountUnavailable"];
+        };
+    };
+    SamlRevokeGuestAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sherpa user id of the guest account */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The guest marker was removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["SamlGuestAccountForbidden"];
+            404: components["responses"]["SamlGuestAccountNotFound"];
+            /**
+             * @description The guest marker cannot be removed right now.
+             *
+             *     - `125`: a change request of a division is pending for the party
+             *       record. Retry once it has been processed in Sherpa.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SamlError"];
+                };
+            };
+            500: components["responses"]["SamlServerError"];
+            503: components["responses"]["SamlGuestAccountUnavailable"];
+        };
+    };
+    SamlRenewGuestAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sherpa user id of the guest account */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The guest marker was renewed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SamlUser"];
+                };
+            };
+            403: components["responses"]["SamlGuestAccountForbidden"];
+            404: components["responses"]["SamlGuestAccountNotFound"];
+            /**
+             * @description The guest marker cannot be renewed.
+             *
+             *     - `125`: a change request of a division is pending for the party
+             *       record. Retry once it has been processed in Sherpa.
+             *     - `128`: the maximum duration is reached.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SamlError"];
+                };
+            };
+            500: components["responses"]["SamlServerError"];
+            503: components["responses"]["SamlGuestAccountUnavailable"];
         };
     };
     GnGetProfileIds: {
